@@ -1,0 +1,56 @@
+name: Backend CI/CD - cms-core-api
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-and-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: apps/cms-core-api
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest httpx
+
+      - name: Run API tests
+        working-directory: apps/cms-core-api
+        run: pytest -v
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build multi-stage Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/cms-core-api
+          file: ./apps/cms-core-api/Dockerfile
+          push: false
+          tags: simplecms-core-api:${{ github.sha }}
+
+  deploy-render:
+    needs: test-and-docker
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        env:
+          RENDER_DEPLOY_HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_API" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_API"
+          else
+            echo "RENDER_DEPLOY_HOOK_API secret not set; skipping remote hook."
+          fi
