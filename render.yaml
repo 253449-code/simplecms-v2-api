@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: simplecms-v2-core-api
+    runtime: docker
+    rootDir: apps/cms-core-api
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_EXPIRE_MINUTES
+        value: "480"
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: SSG_BUILDER_URL
+        sync: false
+      - key: SSG_SERVICE_TOKEN
+        sync: false
+      - key: WEB_CONCURRENCY
+        value: "2"
